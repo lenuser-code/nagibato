@@ -24,6 +24,7 @@
  * - stdgam.SEPool
  * - stdgam.ColorWrapper
  * - stdgam.LightGradation
+ * - stdgam.ColorBox
  *
  * これに加えて, 以下の定数が外部に公開される.
  * - stdgam.Templates
@@ -257,7 +258,8 @@ stdgam.Scene = class {
     /**
      * 登録されているタスクのexecute(GE)を順番に実行する.
      * ここでGEはこのゲームのGameEngineである.
-     * ただし, あるタスクがfalseを返した場合, それより後のタスクは実行しない.
+     * ただし, あるタスクが「真でもundefinedでもない値」を返した場合,
+     * それより後のタスクは実行しない.
      *
      * その後, 「activeが真」または「activeがundefined」のタスクだけを
      * リストに残して, 他のタスクはリストから削除する.
@@ -276,6 +278,7 @@ stdgam.Scene = class {
         for(i = 0, f = true; i < this.#tasks.length && f; i++){
             const task = this.#tasks[i];
             f = task.execute(this.#GE);
+            if(f === undefined) f = true;
             if(task._traits){
                 for(let trait of task._traits){
                     trait.call(task, this.#GE);
@@ -669,7 +672,7 @@ stdgam.ImageAnimator = class{
                 throw new Error("ImageAnimator: リストの書式が正しくありません");
             }
             if(!(arr[2] > 0)){
-                throw new Error("ImageAnimator: 各コマの表示フレーム数は1以上でなれけばいけません");
+                throw new Error("ImageAnimator: 各コマの表示フレーム数は1以上でなければいけません");
             }
         }
         this.#pool[name] = { IC: IC, dfn: dfn };
@@ -1128,7 +1131,7 @@ stdgam.Templates = {
         const obj = {
             text: str, active: true,
             x: opt["x"] || 0, y: opt["y"] || 0,
-            color: opt["color"] || "white", alpha: opt["alpha"] || 1,
+            color: opt["color"] || "white", alpha: opt["alpha"] ?? 1,
             font: opt["font"] || "20px sans-serif"
         };
         let common;
@@ -1188,7 +1191,7 @@ stdgam.Templates = {
     image: (img, opt = {}) => ({
         image: img, active: true,
         x: opt["x"] || 0, y: opt["y"] || 0,
-        alpha: opt["alpha"] || 1,
+        alpha: opt["alpha"] ?? 1,
         draw(GE, ctx) {
             ctx.save();
             ctx.globalAlpha = this.alpha;
@@ -1213,7 +1216,7 @@ stdgam.Templates = {
     custom: (contents, opt = {}) => ({
         contents: contents, active: true,
         x: opt["x"] || 0, y: opt["y"] || 0,
-        alpha: opt["alpha"] || 1,
+        alpha: opt["alpha"] ?? 1,
         draw(GE, ctx) {
             ctx.save();
             ctx.globalAlpha = this.alpha;
@@ -1440,6 +1443,9 @@ stdgam.ColorWrapper = class{
      * @returns {string} 評価結果
      */
     static resolve(colorStr){
+        if(!CSS.supports("color", colorStr)){
+            throw new Error(`ColorWrapper: 解釈できない色指定です: ${colorStr}`);
+        }
         this.#resolverCtx.fillStyle = colorStr;
         return this.#resolverCtx.fillStyle;
     }
@@ -1560,7 +1566,7 @@ stdgam.LightGradation = class{
      * 水平方向（左から右へ）のグラデーションを指定するための文字列
      * @type {string}
      */
-    static EtoW = "EtoW";
+    static WtoE = "WtoE";
 
     /**
      * 各種のグラデーションにおける始点と終点の位置をまとめたオブジェクト.
@@ -1664,7 +1670,7 @@ stdgam.LightGradation = class{
         const ctx = canvas.getContext("2d");
         ctx.save();
         ctx.globalCompositeOperation = mode;
-        if(opt.alpha) ctx.globalAlpha = opt.alpha;
+        if(opt.alpha !== undefined) ctx.globalAlpha = opt.alpha;
         ctx.drawImage(buf, 0, 0);
         ctx.restore();
     }
